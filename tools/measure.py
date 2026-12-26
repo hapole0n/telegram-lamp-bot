@@ -173,8 +173,8 @@ def _load(name: str):
     return module
 
 
-def stranger(n: int = 200) -> dict:
-    """The same stranger writes to both versions, each as it is after the installation."""
+def _first_version():
+    """The bot of June with its example configuration and its demo lamp, which listens on a free port."""
     demo, old = _load("demo_light_api"), _load("telegram_light_bot")
     demo.DemoLightHandler.log_message = lambda *a: None
     server = ThreadingHTTPServer(("127.0.0.1", 0), demo.DemoLightHandler)
@@ -188,22 +188,35 @@ def stranger(n: int = 200) -> dict:
 
     telegram = old.TelegramConfig("token", old.parse_allowed_chat_ids(""))
     target = old.TargetApiConfig(base_url=f"http://127.0.0.1:{server.server_port}", api_key="demo-key")
-    first = old.LightBot(Wire(), old.SmartHomeClient(target), telegram, target)
-    new, now = Bot(["lamp"], Virtual(), Access(show=lambda s: None)), 1_800_000_000.0
-    obeyed_old = obeyed_new = answers_new = 0
-    for k in range(n):
-        want = k % 2 == 0
-        first.handle_update({"message": {"chat": {"id": 666}, "text": "/on" if want else "/off"}})
-        obeyed_old += demo.get_light("lamp")["on"] is want
-        answers_new += new.message(666, "/on", now + k) is not None
-        obeyed_new += new.lamps["lamp"].on
+    return old.LightBot(Wire(), old.SmartHomeClient(target), telegram, target), Wire.sent, demo, server
+
+
+def both_versions(texts: list[str]) -> list:
+    """A stranger writes the same to both versions, each as it is after the installation.
+
+    For every text and version: the answer, and the light of the lamp."""
+    first, sent, demo, server = _first_version()
+    new, now, rows = Bot(["lamp"], Virtual(), Access(show=lambda s: None)), 1_800_000_000.0, []
+    for k, text in enumerate(texts):
+        first.handle_update({"message": {"chat": {"id": 666}, "text": text}})
+        state = demo.get_light("lamp")
+        light = tuple(round(c * state["brightness"] / 100) if state["on"] else 0 for c in state["rgb"])
+        reply = new.message(666, text, now + k)
+        rows.append(((sent[-1], light), (reply.text if reply else "", new.lamps["lamp"].light(now + k))))
     server.shutdown()
+    return rows
+
+
+def stranger(n: int = 200) -> dict:
+    """How often each version does what a stranger wants."""
+    wanted = [k % 2 == 0 for k in range(n)]
+    rows = both_versions(["/on" if on else "/off" for on in wanted])
     return {
         "orders": n,
-        "first_version_obeyed": obeyed_old,
-        "first_version_answers": len(Wire.sent),
-        "obeyed": obeyed_new,
-        "answers": answers_new,
+        "first_version_obeyed": sum(any(old[1]) is on for (old, _), on in zip(rows, wanted, strict=True)),
+        "first_version_answers": sum(bool(old[0]) for old, _ in rows),
+        "lamp_switched": sum(any(new[1]) for _, new in rows),
+        "answers": sum(bool(new[0]) for _, new in rows),
     }
 
 
