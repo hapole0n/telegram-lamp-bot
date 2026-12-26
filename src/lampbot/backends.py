@@ -1,4 +1,4 @@
-"""Lamps behind the bot: one that lives in the browser, the REST interface of my first version, and WLED."""
+"""Lamps behind the bot: one that lives in the browser, the REST interface of the first version, and WLED."""
 
 from __future__ import annotations
 
