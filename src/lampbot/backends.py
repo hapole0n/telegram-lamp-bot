@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -29,26 +30,33 @@ class Virtual:
 
 def send(url: str, payload: dict, headers: dict[str, str] | None = None, timeout: float = 4.0) -> dict:
     """POST of a JSON object. A failure becomes a LampError without the address and the body."""
-    request = urllib.request.Request(
-        url, json.dumps(payload).encode(), {"Content-Type": "application/json", **(headers or {})}, method="POST"
-    )
     try:
+        request = urllib.request.Request(
+            url, json.dumps(payload).encode(), {"Content-Type": "application/json", **(headers or {})}, method="POST"
+        )
         with urllib.request.urlopen(request, timeout=timeout) as answer:
             body = answer.read(65536)
         return json.loads(body) if body.strip() else {}
     except urllib.error.HTTPError as error:
         raise LampError(f"HTTP {error.code}") from None
-    except (urllib.error.URLError, TimeoutError, ConnectionError, ValueError) as error:
+    except (OSError, http.client.HTTPException, ValueError, RecursionError) as error:  # also half of an answer
         raise LampError(type(error).__name__) from None
+
+
+def address(url: str) -> str:
+    """The address of a lamp without the slash at the end. ValueError when it cannot be one."""
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname or not url.isprintable() or " " in url:
+        raise ValueError("the address of a lamp looks like http://192.168.0.20")
+    _ = parts.port  # raises ValueError when it is not a number
+    return url.rstrip("/")
 
 
 class Rest:
     """The interface of the first version: /devices/{name}/power, brightness, color, effect with a key in the header."""
 
     def __init__(self, url: str, key: str = "") -> None:
-        if urlsplit(url).scheme not in ("http", "https"):
-            raise ValueError("the address of the lamp has to start with http:// or https://")
-        self.url, self.headers = url.rstrip("/"), {"Authorization": f"Bearer {key}"} if key else {}
+        self.url, self.headers = address(url), {"Authorization": f"Bearer {key}"} if key else {}
 
     def apply(self, name: str, lamp: Lamp, now: float) -> None:
         base = f"{self.url}/devices/{quote(name, safe='')}/"
@@ -74,7 +82,7 @@ class Wled:
     }  # numbers from FX.h
 
     def __init__(self, urls: dict[str, str]) -> None:
-        self.urls = {n: u.rstrip("/") for n, u in urls.items()}
+        self.urls = {n: address(u) for n, u in urls.items()}
 
     @classmethod
     def state(cls, lamp: Lamp, now: float) -> dict:

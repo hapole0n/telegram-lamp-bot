@@ -7,7 +7,7 @@ import logging
 import time
 from collections.abc import Callable
 
-from .bot import Bot
+from .bot import Bot, Reply
 from .telegram import Telegram
 
 log = logging.getLogger("lampbot")
@@ -18,23 +18,23 @@ def handler(bot: Bot, telegram: Telegram, clock: Callable[[], float] = time.time
     """Function that turns one update into an answer in the queue."""
 
     def handle(update: dict) -> None:
+        try:  # one message must not stop the bot, and Telegram would send it again after a restart
+            reply = answer(update)
+            if reply:
+                telegram.put(reply)
+        except Exception as error:
+            log.error("an update failed: %s", type(error).__name__)
+
+    def answer(update: dict) -> Reply | None:
         message = update.get("message") or {}
         chat, text = message.get("chat") or {}, message.get("text")
-        if chat.get("type") != "private" or not isinstance(chat.get("id"), int) or not isinstance(text, str):
-            return
+        if chat.get("type") != "private" or type(chat.get("id")) is not int or not isinstance(text, str):
+            return None
         now = clock()
-        if now - message.get("date", now) > OLD:
+        if not now - message.get("date", now) <= OLD:
             log.info("an old message from chat %d was left out", chat["id"])
-            return
-        try:
-            reply = bot.message(chat["id"], text, now)
-        except (
-            Exception
-        ) as error:  # one message must not stop the bot, and Telegram would send it again after a restart
-            log.error("a message from chat %d failed: %s", chat["id"], type(error).__name__)
-            return
-        if reply:
-            telegram.put(reply)
+            return None
+        return bot.message(chat["id"], text, now)
 
     return handle
 
@@ -44,9 +44,12 @@ async def clockwork(
 ) -> None:
     """Looks twice a second whether a planned order is due."""
     while True:
-        for reply in bot.tick(clock()):
-            if telegram:
-                telegram.put(reply)
+        try:
+            for reply in bot.tick(clock()):
+                if telegram:
+                    telegram.put(reply)
+        except Exception as error:  # the clock goes on
+            log.error("the clock failed: %s", type(error).__name__)
         await asyncio.sleep(step)
 
 
