@@ -3,6 +3,8 @@
 import json
 import os
 import re
+import signal
+import socket
 import subprocess
 import sys
 import time
@@ -56,6 +58,27 @@ def test_wrong_token_ends_with_a_sentence(telegram, tmp_path):
     text = program.communicate(timeout=10)[0]
     assert program.returncode == 1
     assert "Stopped: 401 Unauthorized" in text and "Traceback" not in text
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Ctrl+C is sent as a POSIX signal")
+@pytest.mark.parametrize("way", ["end of input", "Ctrl+C"])
+def test_demo_answers_and_ends_without_noise(tmp_path, way):
+    command = [sys.executable, "-m", "lampbot.cli", "demo", "--state", str(tmp_path)]
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        command += ["--port", str(s.getsockname()[1])]
+    pipe = subprocess.PIPE
+    program = subprocess.Popen(command, stdin=pipe, stdout=pipe, stderr=subprocess.STDOUT, text=True)
+    assert "The lamp is on http://127.0.0.1" in program.stdout.readline()
+    program.stdin.write("warm 90%\n")
+    program.stdin.flush()
+    assert program.stdout.readline() == "lamp: colour #ffb347, 90%\n"
+    if way == "Ctrl+C":
+        program.send_signal(signal.SIGINT)  # the input stays open, nobody presses Enter
+    else:
+        program.stdin.close()
+    assert program.wait(5) == 0
+    assert program.stdout.read().strip() == ""
 
 
 def test_say(capsys):

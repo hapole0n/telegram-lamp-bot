@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import logging
 import os
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -76,19 +78,31 @@ def client() -> Telegram:
 
 
 async def demo(bot: Bot, host: str, port: int) -> None:
+    """Chat in the terminal until the input ends. A thread reads it, so Ctrl+C does not wait for the next line."""
     bot.access.chats.add(HERE)
-    print(f"The lamp is on http://{host}:{port}. Write orders here, help shows examples, Ctrl+C ends.")
+    print(f"The lamp is on http://{host}:{port}. Write orders here, help shows examples, Ctrl+C ends.", flush=True)
+    lines: asyncio.Queue[str] = asyncio.Queue()
+    loop = asyncio.get_running_loop()
+
+    def read() -> None:
+        with contextlib.suppress(RuntimeError):  # the loop is closed, the program ends
+            for line in sys.stdin:
+                loop.call_soon_threadsafe(lines.put_nowait, line)
+            loop.call_soon_threadsafe(lines.put_nowait, "")
 
     async def chat() -> None:
-        while True:
-            text = await asyncio.to_thread(sys.stdin.readline)
-            if not text:
-                raise KeyboardInterrupt
+        while text := await lines.get():
             reply = bot.message(HERE, text, time.time())
             if reply:
                 print(reply.text, flush=True)
 
-    await asyncio.gather(Page(bot).serve(host, port), clockwork(bot, None), chat())
+    threading.Thread(target=read, daemon=True).start()
+    parts = [asyncio.create_task(x) for x in (chat(), Page(bot).serve(host, port), clockwork(bot, None))]
+    done, rest = await asyncio.wait(parts, return_when=asyncio.FIRST_COMPLETED)
+    for task in rest:
+        task.cancel()
+    for task in done:
+        task.result()
 
 
 def main(argv: list[str] | None = None) -> int:
