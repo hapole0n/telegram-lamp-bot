@@ -1,9 +1,9 @@
 """The program as it is started from a terminal, against the stand-in for Telegram."""
 
+import contextlib
 import json
 import os
 import re
-import signal
 import socket
 import subprocess
 import sys
@@ -21,10 +21,14 @@ def start(fake, state, *more, token=TOKEN):
     return subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
 
-def answers(fake, n):
+def wait_for(ready):
     end = time.monotonic() + 10
-    while len(fake.sent) < n and time.monotonic() < end:
+    while not ready() and time.monotonic() < end:
         time.sleep(0.02)
+
+
+def answers(fake, n):
+    wait_for(lambda: len(fake.sent) >= n)
     return [m["text"] for m in fake.sent]
 
 
@@ -62,7 +66,7 @@ def test_wrong_token_ends_with_a_sentence(telegram, tmp_path):
 
 @pytest.mark.skipif(os.name != "posix", reason="Ctrl+C is sent as a POSIX signal")
 @pytest.mark.parametrize("way", ["end of input", "Ctrl+C"])
-def test_demo_answers_and_ends_without_noise(way):
+def test_demo_answers_and_ends_without_noise(way, ctrl_c):
     command = [sys.executable, "-m", "lampbot.cli", "demo"]
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -74,11 +78,68 @@ def test_demo_answers_and_ends_without_noise(way):
     program.stdin.flush()
     assert program.stdout.readline() == "lamp: colour #ffb347, 90%\n"
     if way == "Ctrl+C":
-        program.send_signal(signal.SIGINT)  # the input stays open, nobody presses Enter
+        program.send_signal(ctrl_c)  # the input stays open, nobody presses Enter
     else:
         program.stdin.close()
     assert program.wait(5) == 0
     assert program.stdout.read().strip() == ""
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Ctrl+C is sent as a POSIX signal")
+@pytest.mark.parametrize("page", [False, True], ids=["no page", "page is open"])
+def test_ctrl_c_ends_the_bot_while_it_waits_for_messages(telegram, tmp_path, ctrl_c, page):
+    port = free_port()
+    program = start(telegram, tmp_path / "state", *(["--port", str(port)] if page else []))
+    wait_for(lambda: telegram.offsets)  # the long poll is open now, for 30 seconds
+    with socket.create_connection(("127.0.0.1", port)) if page else contextlib.nullcontext() as browser:
+        if page:
+            browser.sendall(b"GET /events HTTP/1.1\r\n\r\n")
+            assert b"text/event-stream" in browser.recv(4096)
+        program.send_signal(ctrl_c)
+        try:
+            output = program.communicate(timeout=3)[0]
+        finally:
+            program.kill()
+    assert program.returncode == 0 and "Traceback" not in output
+
+
+def test_order_is_carried_out_once_when_the_program_is_killed(telegram, tmp_path):
+    """The program dies before Telegram knows that the order has arrived, so the order comes again after the restart."""
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "chats.json").write_text("[5]")
+    program = start(telegram, state)
+    telegram.write(5, "on every day at 7:00")
+    first = answers(telegram, 1)
+    program.kill()
+    program.communicate(timeout=5)
+    assert len(first) == 1 and first[0].startswith("Number 1:")
+
+    telegram.offsets.clear()
+    program = start(telegram, state)
+    wait_for(lambda: 1001 in telegram.offsets)
+    assert telegram.offsets[0] is None, "Telegram has sent the order a second time, now it is confirmed"
+    telegram.write(5, "list")
+    assert answers(telegram, 2) == first * 2, "one order in the plan, and no second answer to it"
+    program.kill()
+    program.communicate(timeout=5)
+    assert len(json.loads((state / "plan.json").read_text())["jobs"]) == 1
+    assert json.loads((state / "updates.json").read_text()) == [1000, 1001]
+    if os.name == "posix":
+        assert (state / "updates.json").stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize("text", ["", "{", "[1", '{"a": 1}', '["x"]', "[true]", "null", "[" * 200000, "\0"])
+def test_damaged_numbers_of_updates_do_not_stop_the_program(telegram, tmp_path, text):
+    (tmp_path / "chats.json").write_text("[5]")
+    (tmp_path / "updates.json").write_text(text)
+    program = start(telegram, tmp_path)
+    telegram.write(5, "on")
+    assert answers(telegram, 1) == ["lamp: on, 60%"]
+    program.kill()
+    output = program.communicate(timeout=5)[0]
+    assert "updates.json is damaged or cannot be read" in output and "Traceback" not in output
+    assert json.loads((tmp_path / "updates.json").read_text()) == [1000]
 
 
 def test_say(capsys):
@@ -167,6 +228,8 @@ def test_token_behind_the_command_is_not_repeated(tmp_path):
 def test_check(telegram, tmp_path):
     env = {"LAMPBOT_API": telegram.url, "LAMPBOT_TOKEN": TOKEN}
     assert lampbot("check", home=tmp_path, **env) == (0, "The token works: https://t.me/lamp_test_bot\n")
+    telegram.getMe = lambda body: {"username": TOKEN.partition(":")[2]}
+    assert lampbot("check", home=tmp_path, **env) == (0, "The token works: https://t.me/(token)\n")
     telegram.getMe = lambda body: []
     assert lampbot("check", home=tmp_path, **env) == (1, "Telegram says: strange answer, no name of a bot\n")
 

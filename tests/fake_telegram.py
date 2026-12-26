@@ -13,6 +13,7 @@ TOKEN = "123456:TEST-token_that-must-never-be-printed"
 class FakeTelegram:
     def __init__(self) -> None:
         self.updates: list[dict] = []
+        self.last = 999
         self.sent: list[dict] = []
         self.errors: dict[str, list[tuple[int, dict]]] = {"getUpdates": [], "sendMessage": []}
         self.calls: list[str] = []
@@ -52,7 +53,8 @@ class FakeTelegram:
     def write(self, chat: int, text: str, kind: str = "private", age: float = 0, **extra: object) -> None:
         """A person writes a message."""
         with self.new:
-            number = len(self.updates) + 1000
+            self.last += 1
+            number = self.last
             message = {
                 "message_id": number,
                 "date": int(time.time() - age),

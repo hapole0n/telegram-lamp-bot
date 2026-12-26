@@ -1,3 +1,4 @@
+import signal
 import sys
 from pathlib import Path
 
@@ -39,6 +40,14 @@ class Chat:
 @pytest.fixture
 def chat():
     return Chat()
+
+
+@pytest.fixture
+def ctrl_c():
+    """A test run in the background of a script ignores Ctrl+C, and the programs that it starts inherit that."""
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    yield signal.SIGINT
+    signal.signal(signal.SIGINT, before)
 
 
 @pytest.fixture

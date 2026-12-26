@@ -86,13 +86,15 @@ def _token_file() -> str:
         raise SystemExit("LAMPBOT_TOKEN_FILE has to be the name of a text file that you can read") from None
 
 
-def client() -> Telegram:
-    """LAMPBOT_API is the address of another Bot API server: one of your own, or the stand-in of the tests."""
+def client(path: Path | None = None) -> Telegram:
+    """LAMPBOT_API is the address of another Bot API server: one of your own, or the stand-in of the tests.
+
+    The numbers of the updates are kept in path."""
     try:
         base = address(os.environ.get("LAMPBOT_API") or "https://api.telegram.org")
     except ValueError:
         raise SystemExit("LAMPBOT_API has to be an address with http:// or https://") from None
-    return Telegram(token(), base)
+    return Telegram(token(), base, path=path)
 
 
 async def open_page(bot: Bot, host: str, port: int) -> asyncio.Server:
@@ -216,15 +218,16 @@ def options() -> Parser:
 
 
 def check() -> int:
+    telegram = client()
     try:
-        me = asyncio.run(client().call("getMe"))
+        me = asyncio.run(telegram.call("getMe"))
     except TelegramError as error:
         print(f"Telegram says: {error}")
         return 1
     if not isinstance(me, dict) or not isinstance(me.get("username"), str):
         print("Telegram says: strange answer, no name of a bot")
         return 1
-    print(f"The token works: https://t.me/{hide(me['username'])}")
+    print(f"The token works: https://t.me/{telegram.clean(me['username'])}")
     return 0
 
 
@@ -249,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
         if a.command == "demo":
             asyncio.run(demo(bot, a.host, a.port))
         else:
-            asyncio.run(real(bot, client(), a.host, a.port, a.pair))
+            asyncio.run(real(bot, client(a.state / "updates.json"), a.host, a.port, a.pair))
     except KeyboardInterrupt:
         print()
     except BaseExceptionGroup as group:

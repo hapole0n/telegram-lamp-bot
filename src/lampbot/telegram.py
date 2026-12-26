@@ -6,11 +6,14 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import random
 import re
+import threading
 import urllib.error
 import urllib.request
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 from .bot import Reply
 
@@ -52,7 +55,7 @@ def _post(url: str, payload: dict, timeout: float) -> tuple[int, object]:
         return error.code, None
 
 
-def _call(url: str, payload: dict, timeout: float) -> object:
+def _call(url: str, payload: dict, timeout: float, clean: Callable[[str], str]) -> object:
     status, data, broken = 0, None, ""
     try:
         status, data = _post(url, payload, timeout)
@@ -71,7 +74,7 @@ def _call(url: str, payload: dict, timeout: float) -> object:
     wait = parameters.get("retry_after") if isinstance(parameters, dict) else 0
     raise TelegramError(
         code,
-        hide(str(data.get("description", "")))[:120],
+        clean(str(data.get("description", "")))[:120],
         float(min(max(wait, 0), LONGEST)) if type(wait) in (int, float) and wait == wait else 0.0,
     )
 
@@ -85,14 +88,71 @@ class Telegram:
         base: str = "https://api.telegram.org",
         poll: int = 30,
         sleep: Callable[[float], Awaitable] = asyncio.sleep,
+        path: Path | None = None,
     ) -> None:
         self._url, self.poll, self.sleep = f"{base}/bot{token}/", poll, sleep
+        self._secret = token.partition(":")[2]
         self.offset: int | None = None
-        self.seen: dict[int, None] = {}
+        self.path = path
+        self.seen: dict[int, None] = dict.fromkeys(self._read())
         self.outbox: asyncio.Queue[Reply] = asyncio.Queue(200)
 
     async def call(self, method: str, payload: dict | None = None, timeout: float = 15) -> object:
-        return await asyncio.to_thread(_call, self._url + method, payload or {}, timeout)
+        """One request in a thread of its own. The end of the program does not wait for it, as it would with a pool."""
+        loop = asyncio.get_running_loop()
+        done: asyncio.Future = loop.create_future()
+
+        def finish(result: object, error: Exception | None) -> None:
+            if done.done():  # cancelled in the meantime
+                return
+            if error:
+                done.set_exception(error)
+            else:
+                done.set_result(result)
+
+        def work() -> None:
+            result, failed = None, None
+            try:
+                result = _call(self._url + method, payload or {}, timeout, self.clean)
+            except Exception as error:
+                failed = error
+            with contextlib.suppress(RuntimeError):  # the loop is closed, the program ends
+                loop.call_soon_threadsafe(finish, result, failed)
+
+        threading.Thread(target=work, daemon=True).start()
+        return await done
+
+    def clean(self, text: str) -> str:
+        """One line without the token, also when only the part after the colon is there."""
+        text = hide(text)
+        return text.replace(self._secret, "(token)") if self._secret else text
+
+    def _read(self) -> list[int]:
+        """The numbers of the last run. A file that is damaged counts as empty."""
+        try:
+            found = json.loads(self.path.read_text(encoding="utf-8")) if self.path else []
+            if not isinstance(found, list) or any(type(x) is not int for x in found):
+                raise ValueError("not a list of numbers")
+        except FileNotFoundError:
+            return []
+        except (OSError, ValueError, RecursionError):
+            log.warning("%s is damaged or cannot be read, the numbers of the last updates start again", self.path)
+            return []
+        return found[-REMEMBER:]
+
+    def remember(self, number: int) -> None:
+        """Note an update before it is carried out, so that a restart does not carry it out again."""
+        self.seen[number] = None
+        self.seen = dict.fromkeys([*self.seen][-REMEMBER:])
+        if not self.path:
+            return
+        part = self.path.with_suffix(".part")
+        try:
+            part.write_text(json.dumps([*self.seen]), encoding="utf-8")
+            part.chmod(0o600)
+            os.replace(part, self.path)
+        except OSError as error:  # a full disk must not stop the orders
+            log.error("the number of an update was not saved: %s", type(error).__name__)
 
     async def updates(self) -> list[dict]:
         """New messages. The offset confirms the previous ones, and what comes a second time all the same is left out.
@@ -105,15 +165,17 @@ class Telegram:
         found = await self.call("getUpdates", payload, self.poll + 10)
         if not isinstance(found, list):
             raise TelegramError(0, "strange answer, no list of updates")
+        numbers: list[int] = []
         fresh: dict[int, dict] = {}
         for update in found:
             number = update.get("update_id") if isinstance(update, dict) else None
-            if type(number) is int and 0 <= number < 2**63 and number not in self.seen:
-                fresh.setdefault(number, update)
-        if fresh:
-            self.offset = max(fresh) + 1
-            self.seen = dict.fromkeys([*self.seen, *fresh][-REMEMBER:])
-        elif found:
+            if type(number) is int and 0 <= number < 2**63:
+                numbers.append(number)
+                if number not in self.seen:
+                    fresh.setdefault(number, update)
+        if numbers:  # after a restart the known ones are confirmed too, otherwise they would come for ever
+            self.offset = max(fresh or numbers) + 1
+        if found and not fresh:
             raise TelegramError(0, "nothing new in the answer")  # a pause, otherwise this would go round at full speed
         return [fresh[number] for number in sorted(fresh)]
 
@@ -123,6 +185,7 @@ class Telegram:
         while True:
             try:
                 for update in await self.updates():
+                    self.remember(update["update_id"])
                     handle(update)
                 pause = 1.0
             except TelegramError as error:

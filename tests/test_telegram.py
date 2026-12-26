@@ -231,6 +231,31 @@ def test_smaller_numbers_after_a_quiet_week():
     assert [m["text"] for m in raw.sent] == ["desk: on, 60%", "desk: colour #006eff"]
 
 
+def test_number_is_on_the_disk_before_the_order_is_carried_out(tmp_path):
+    """One by one, so that a crash in the middle of an answer with several orders does not lose the later ones."""
+    file, seen = tmp_path / "updates.json", []
+
+    def handle(update):
+        seen.append((update["update_id"], json.loads(file.read_text())))
+        if len(seen) == 2:
+            raise KeyboardInterrupt
+
+    raw = Raw([ok([order(7), order(8), order(9)])], [])
+    with pytest.raises(KeyboardInterrupt):
+        asyncio.run(Telegram(TOKEN, raw.url, path=file).receive(handle))
+    raw.close()
+    assert seen == [(7, [7]), (8, [7, 8])]
+    assert list(Telegram(TOKEN, raw.url, path=file).seen) == [7, 8]
+
+
+def test_numbers_that_cannot_be_saved_do_not_stop_the_bot(tmp_path, caplog):
+    client = Telegram(TOKEN, "http://127.0.0.1:1", path=tmp_path / "gone" / "updates.json")
+    for number in range(1200):
+        client.remember(number)
+    assert list(client.seen) == list(range(200, 1200)), "the last 1,000 stay in the memory"
+    assert "was not saved: FileNotFoundError" in caplog.text
+
+
 @pytest.mark.parametrize("kind", ["shorter than its length", "no HTTP", "nothing", "very deep", "broken chunks"])
 def test_lamp_that_answers_nonsense(kind, telegram):
     raw = Raw([BROKEN[kind]] * 50, [])
@@ -276,8 +301,9 @@ def test_error_of_the_network_never_holds_the_token(token, base):
     assert "TEST" not in str(error.value) and "part" not in str(error.value)
 
 
-def test_description_with_the_token_is_cleaned(telegram):
-    telegram.errors["getUpdates"] = [(400, {"description": f"no /bot{TOKEN}/getUpdates\n\x1b[31m here"})]
+@pytest.mark.parametrize("part", [f"bot{TOKEN}", TOKEN.partition(":")[2]], ids=["whole", "after the colon"])
+def test_description_with_the_token_is_cleaned(telegram, part):
+    telegram.errors["getUpdates"] = [(400, {"description": f"no /{part}/getUpdates\n\x1b[31m here"})]
     with pytest.raises(TelegramError) as error:
         asyncio.run(Telegram(TOKEN, telegram.url).call("getUpdates"))
-    assert str(error.value) == "400 no /bot(token)/getUpdates [31m here"
+    assert str(error.value) == f"400 no /{'bot' if part.startswith('bot') else ''}(token)/getUpdates [31m here"
