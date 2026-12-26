@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lamp</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #008080; font: 14px "Liberation Sans", Arial, sans-serif; }
+.win { background: #c0c0c0; padding: 3px; border: 2px solid; border-color: #fff #000 #000 #fff; box-shadow: inset -1px -1px #808080; max-width: 100vw; }
+h1 { margin: 0; padding: 4px 8px; font-size: 14px; color: #fff; background: #000080; }
+canvas { display: block; width: min(1040px, calc(100vw - 16px), calc((100vh - 90px) * 1.625)); height: auto; image-rendering: pixelated; border: 2px solid; border-color: #808080 #fff #fff #808080; margin: 3px 0; }
+ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 3px; flex-wrap: wrap; }
+li { border: 1px solid; border-color: #808080 #fff #fff #808080; padding: 3px 8px; flex: 1; white-space: nowrap; }
+i { display: inline-block; width: 12px; height: 12px; border: 1px solid #000; margin-right: 6px; vertical-align: -2px; }
+</style>
+</head>
+<body>
+<div class="win"><h1>lamp</h1><canvas width="260" height="160"></canvas><ul></ul></div>
+<script>
+const load = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0); ok(g.getImageData(0, 0, c.width, c.height).data); }; im.src = src; });
+const g = document.querySelector("canvas").getContext("2d"), list = document.querySelector("ul");
+Promise.all([load("room.png"), load("light.png")]).then(([room, maps]) => {
+  const out = g.createImageData(260, 160), night = [70 / 130, 84 / 130, 1];
+  const draw = (rgb) => { // the same sum as lit() in tools/room.py
+    for (let i = 0; i < room.length; i += 4) {
+      const lamp = maps[i] / 255, always = maps[i + 1] / 255, shade = maps[i + 2] > 127, glass = always > 0.99;
+      for (let k = 0; k < 3; k++) {
+        const c = rgb[k] / 255, b = room[i + k];
+        let v = b * ((glass ? 1 : always * night[k]) + 1.25 * lamp * c);
+        if (shade) v = Math.max(v, b * (0.25 + 1.1 * c) + 25.5 * c);
+        out.data[i + k] = v;
+      }
+      out.data[i + 3] = 255;
+    }
+    g.putImageData(out, 0, 0);
+  };
+  draw([0, 0, 0]);
+  new EventSource("events").onmessage = (e) => {
+    const lamps = Object.entries(JSON.parse(e.data));
+    draw(lamps[0][1].light);
+    document.title = `${lamps[0][0]}: ${lamps[0][1].text}`;
+    list.replaceChildren(...lamps.map(([name, x]) => { const li = document.createElement("li"), i = document.createElement("i"); i.style.background = `rgb(${x.light})`; li.append(i, `${name}: ${x.text}`); return li; }));
+  };
+});
+</script>
+</body>
+</html>
