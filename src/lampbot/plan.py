@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import math
 import os
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
@@ -11,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from .grammar import Request
 
+log = logging.getLogger("lampbot")
 MOST = 50
 LATE = 3600.0  # an order that is older than an hour after a restart is dropped, nobody wants the morning light at noon
 
@@ -88,8 +91,11 @@ class Plan:
             return
         data = {"last": self.last, "jobs": [{**asdict(j)} for j in self.jobs]}
         part = self.path.with_suffix(".part")
-        part.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(part, self.path)  # a power cut leaves the old file or the new one, never half of it
+        try:
+            part.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            os.replace(part, self.path)  # a power cut leaves the old file or the new one, never half of it
+        except OSError as error:  # a full disk must not stop the orders that wait in the memory
+            log.error("the plan was not saved: %s", type(error).__name__)
 
     def _load(self, data: dict) -> None:
         self.last = data["last"]
@@ -97,4 +103,7 @@ class Plan:
             r = j["request"]
             r["clock"] = tuple(r["clock"]) if r["clock"] else None
             r["value"] = tuple(r["value"]) if isinstance(r["value"], list) else r["value"]
-            self.jobs.append(Job(j["id"], j["chat"], j["due"], Request(**r)))
+            job = Job(j["id"], j["chat"], j["due"], Request(**r))
+            if type(job.id) is not int or type(job.chat) is not int or not math.isfinite(job.due):
+                raise ValueError("a number in the plan is not a number")
+            self.jobs.append(job)

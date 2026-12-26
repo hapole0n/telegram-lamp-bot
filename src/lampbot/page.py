@@ -83,8 +83,3 @@ class Page:
 
     async def start(self, host: str = "127.0.0.1", port: int = 8095) -> asyncio.Server:
         return await asyncio.start_server(self._client, host, port)
-
-    async def serve(self, host: str = "127.0.0.1", port: int = 8095) -> None:
-        server = await self.start(host, port)
-        async with server:
-            await server.serve_forever()
