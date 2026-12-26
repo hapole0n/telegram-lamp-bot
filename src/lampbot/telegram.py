@@ -89,7 +89,7 @@ class Telegram:
                 pause = min(pause * 2, 60)
 
     def put(self, reply: Reply) -> None:
-        """Queue an answer. When Telegram is away for long, the newest answers are dropped, not the memory of the computer."""
+        """Queue an answer. The queue has 200 places, more than that is dropped."""
         try:
             self.outbox.put_nowait(reply)
         except asyncio.QueueFull:
