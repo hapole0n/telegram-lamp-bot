@@ -7,8 +7,8 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-008080)](pyproject.toml)
 
 A Telegram bot that switches lamps. It reads orders such as `warm 90%`, `party for 10 minutes` or `zgaś o 23:15` and
-drives a WLED strip, a lamp with a REST interface or a lamp on a page in the browser. In June 2026 I wrote a first
-version, and with its example settings it obeyed a stranger 200 times out of 200. This version did it 0 times.
+drives a WLED strip, a lamp with a REST interface or a lamp on a page in the browser. The first version is from June
+2026, and with its example settings it obeyed a stranger 200 times out of 200. This version did it 0 times.
 
 ![Thirty seconds of the running program: chat, room and the red, green and blue light](docs/assets/demo.webp)
 
@@ -43,7 +43,7 @@ buttons, so whoever opens it can look and nothing else.
 | Phrases built from the grammar and understood with the right meaning | 5,040 of 5,040 |
 | Random texts that ended in something else than an order or a refusal | 0 of 200,000 |
 | From the message on the server to the changed lamp, median and 95% | 0.6 ms and 4.6 ms, on one computer |
-| Tests | 291 |
+| Tests | 306 |
 
 ![Share of orders against the time from the message to the light](docs/assets/delay.png)
 
@@ -124,7 +124,8 @@ What this version does:
   print it. Something that does not look like a token is refused without repeating it. Tests look for the token in the
   output of the whole program, also when it is damaged by a blank or a line break.
 - **The log** has the time, the number of the chat and the kind of failure. Texts of messages are not written there.
-- **The state** (allowed chats and plan) lies in `~/.lampbot`, on Linux and macOS a folder that only its owner can open.
+- **The state** (allowed chats, plan and the numbers of the last updates) lies in `~/.lampbot`, on Linux and macOS a
+  folder that only its owner can open.
 - **Access can be taken away.** `lampbot chats` shows the numbers of the allowed chats and `lampbot chats --remove 123`
   takes one off the list. A running program obeys at once, and the planned orders of this chat are left out.
 
@@ -153,6 +154,8 @@ original files.
 | New version: half of an answer from Telegram ended the program | 22 kinds of broken answers are tested over real HTTP, after each the next good one works |
 | New version: the demo wrote its orders into the plan of the real bot | The demo keeps everything in the memory |
 | New version: an update that came three times was carried out three times | The numbers of the last 1,000 updates are remembered |
+| New version: after a crash at the wrong moment and a restart, an order was carried out a second time | The numbers are on the disk before the order is carried out, a test kills the program and starts it again |
+| New version: after Ctrl+C `lampbot run` went on for up to half a minute, until the open request to Telegram was over | Every request has a thread of its own that the end does not wait for, a test presses Ctrl+C |
 | Films: 30 seconds as a list of frames took 3.5 GB of memory | The frames go to ffmpeg one by one |
 | Films: lossy WebP left old blocks of colour behind when the light changed slowly | WebP without loss |
 
@@ -180,7 +183,7 @@ lampbot run --lamp desk=wled:http://wled-desk.local --lamp shelf=virtual
 |---|---|
 | `src/lampbot/` | the package, 12 small modules, no libraries apart from the time zones on Windows |
 | `src/lampbot/web/` | the page and the room, two pictures and one HTML file |
-| `tests/` | 291 tests, with the stand-in for Telegram |
+| `tests/` | 306 tests, with the stand-in for Telegram |
 | `tools/` | measurements, recording, films, the drawing of the room |
 | `coursework/` | the first version from June 2026 |
 
@@ -195,13 +198,13 @@ which needs ffmpeg with WebP.
 - An answer is lost after six failed tries. If Telegram takes an answer and the connection breaks before it confirms it,
   the answer can arrive more than once.
 - Planned orders wait on disk. After a restart those that are more than an hour late are left out, and messages older
-  than a minute are not carried out.
+  than a minute are not carried out. An order that the program was working on when it crashed may be lost.
 - The program remembers the state of a lamp and does not ask the lamp, so a change with a wall switch stays unknown.
 - The parser knows two languages and a fixed list of words.
 
 ## About
 
-I wrote the first version in June 2026 as an extra way to control the lamp of waveHome, a smart home project of a
+The first version was made in June 2026 as an extra way to control the lamp of waveHome, a smart home project of a
 teammate at Lublin University of Technology. The lamp and the server of waveHome are his and are not in this repository.
 Here the first version is shown only with its own demo lamp.
 

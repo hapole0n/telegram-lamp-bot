@@ -7,9 +7,9 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-008080)](pyproject.toml)
 
 Bot na Telegramie, który steruje lampami. Rozumie polecenia takie jak `ciepły 90%`, `impreza na 10 minut` albo
-`zgaś o 23:15` i obsługuje taśmę z WLED, lampę z interfejsem REST oraz lampę na stronie w przeglądarce. Pierwszą wersję
-napisałem w czerwcu 2026 i z przykładowymi ustawieniami posłuchała obcej osoby 200 razy na 200. Obecna wersja nie
-zrobiła tego ani razu.
+`zgaś o 23:15` i obsługuje taśmę z WLED, lampę z interfejsem REST oraz lampę na stronie w przeglądarce. Pierwsza wersja
+jest z czerwca 2026 i z przykładowymi ustawieniami posłuchała obcej osoby 200 razy na 200. Obecna wersja nie zrobiła
+tego ani razu.
 
 ![Trzydzieści sekund działającego programu: czat, pokój oraz czerwone, zielone i niebieskie światło](docs/assets/demo.webp)
 
@@ -44,7 +44,7 @@ kto ją otworzy, może tylko patrzeć.
 | Zdania ułożone z gramatyki i odczytane zgodnie ze znaczeniem | 5040 z 5040 |
 | Losowe teksty, które skończyły się czymś innym niż polecenie albo odmowa | 0 z 200 000 |
 | Od wiadomości na serwerze do zmiany lampy, mediana i 95% | 0,6 ms i 4,6 ms, na jednym komputerze |
-| Testy | 291 |
+| Testy | 306 |
 
 ![Odsetek poleceń w zależności od czasu od wiadomości do światła](docs/assets/delay.png)
 
@@ -126,7 +126,8 @@ Co robi obecna wersja:
   ekran. Tekst, który nie wygląda jak token, program odrzuca bez powtarzania go. Testy szukają tokenu w tym, co wypisuje
   cały program, także wtedy, gdy token jest uszkodzony przez spację albo nowy wiersz.
 - **W dzienniku** są czas, numer czatu i rodzaj błędu. Treść wiadomości tam nie trafia.
-- **Stan** (dozwolone czaty i plan) leży w `~/.lampbot`. Na Linuksie i macOS ten folder może otworzyć tylko właściciel.
+- **Stan** (dozwolone czaty, plan i numery ostatnich wiadomości) leży w `~/.lampbot`. Na Linuksie i macOS ten folder
+  może otworzyć tylko właściciel.
 - **Dostęp można odebrać.** `lampbot chats` pokazuje numery dozwolonych czatów, a `lampbot chats --remove 123` usuwa
   jeden z listy. Działający program stosuje się do tego od razu i pomija zaplanowane polecenia tego czatu.
 
@@ -155,6 +156,8 @@ oryginalnych plikach.
 | Nowa wersja: połowa odpowiedzi Telegrama kończyła program | Testy sprawdzają przez prawdziwe HTTP 22 rodzaje zepsutych odpowiedzi, po każdej działa następna dobra |
 | Nowa wersja: demo zapisywało polecenia w planie prawdziwego bota | Demo trzyma wszystko w pamięci |
 | Nowa wersja: ta sama wiadomość odebrana trzy razy była wykonana trzy razy | Program pamięta numery ostatnich 1000 wiadomości |
+| Nowa wersja: po awarii w złym momencie i ponownym uruchomieniu polecenie było wykonane drugi raz | Numer trafia na dysk przed wykonaniem polecenia, a test zabija program i uruchamia go ponownie |
+| Nowa wersja: po Ctrl+C `lampbot run` działał jeszcze nawet pół minuty, dopóki trwało otwarte zapytanie do Telegrama | Każde zapytanie ma własny wątek, na który program przy zamykaniu nie czeka, a test wysyła Ctrl+C |
 | Filmy: 30 sekund jako lista klatek zajmowało 3,5 GB pamięci | Klatki trafiają do ffmpeg jedna po drugiej |
 | Filmy: przy powolnej zmianie światła stratny WebP zostawiał stare plamy koloru | WebP bez strat |
 
@@ -183,7 +186,7 @@ lampbot run --lamp desk=wled:http://wled-desk.local --lamp shelf=virtual
 |---|---|
 | `src/lampbot/` | pakiet, 12 małych modułów, bez bibliotek poza strefami czasowymi na Windows |
 | `src/lampbot/web/` | strona i pokój, dwa obrazy i jeden plik HTML |
-| `tests/` | 291 testów z zastępczym serwerem Telegrama |
+| `tests/` | 306 testów z zastępczym serwerem Telegrama |
 | `tools/` | pomiary, nagranie, filmy, rysunek pokoju |
 | `coursework/` | pierwsza wersja z czerwca 2026 |
 
@@ -198,13 +201,13 @@ Potrzebny jest ffmpeg z obsługą WebP.
 - Po sześciu nieudanych próbach odpowiedź przepada. Jeśli Telegram ją przyjmie, a połączenie zerwie się przed
   potwierdzeniem, może przyjść więcej niż raz.
 - Zaplanowane polecenia czekają na dysku. Po ponownym uruchomieniu te spóźnione o ponad godzinę są pomijane, a
-  wiadomości starsze niż minuta nie są wykonywane.
+  wiadomości starsze niż minuta nie są wykonywane. Polecenie, które program wykonywał w chwili awarii, może przepaść.
 - Program pamięta stan lampy i nie pyta o niego lampy, więc nie wie o zmianie zrobionej włącznikiem na ścianie.
 - Parser zna dwa języki i stałą listę słów.
 
 ## O projekcie
 
-Pierwszą wersję napisałem w czerwcu 2026 jako dodatkowy sposób sterowania lampą w waveHome, projekcie inteligentnego
+Pierwsza wersja powstała w czerwcu 2026 jako dodatkowy sposób sterowania lampą w waveHome, projekcie inteligentnego
 domu kolegi z zespołu na Politechnice Lubelskiej. Lampa i serwer waveHome są jego i nie ma ich w tym repozytorium.
 Pierwszą wersję pokazuję tu tylko z jej własną lampą demonstracyjną.
 
