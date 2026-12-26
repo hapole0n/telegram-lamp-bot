@@ -40,15 +40,15 @@ kto ją otworzy, może tylko patrzeć.
 |---|---|
 | Polecenia obcej osoby wykonane przez pierwszą wersję | 200 z 200 |
 | Polecenia obcej osoby wykonane przez obecną wersję | 0 z 200, w sumie 1 odpowiedź |
-| Polecenia z dokładnie jedną odpowiedzią, w dobrej kolejności, gdy zawiodło 226 z 668 zapytań | 300 z 300 |
+| Polecenia z dokładnie jedną odpowiedzią, w dobrej kolejności, gdy zawiodło 221 z 657 zapytań | 300 z 300 |
 | Zdania ułożone z gramatyki i odczytane zgodnie ze znaczeniem | 5040 z 5040 |
 | Losowe teksty, które skończyły się czymś innym niż polecenie albo odmowa | 0 z 200 000 |
-| Od wiadomości na serwerze do zmiany lampy, mediana i 95% | 1,1 ms i 9,6 ms, na jednym komputerze |
-| Testy | 157 |
+| Od wiadomości na serwerze do zmiany lampy, mediana i 95% | 0,6 ms i 4,6 ms, na jednym komputerze |
+| Testy | 291 |
 
 ![Odsetek poleceń w zależności od czasu od wiadomości do światła](docs/assets/delay.png)
 
-Ten czas dotyczy samego programu i dwóch rdzeni, które jednocześnie rysowały filmy. Przy prawdziwym Telegramie dochodzi
+Ten czas dotyczy samego programu na dwóch rdzeniach, które jednocześnie robiły coś innego. Przy prawdziwym Telegramie dochodzi
 droga przez internet, której nie mierzyłem. `python tools/measure.py` powtarza wszystkie pomiary i zapisuje
 [`results.json`](results.json).
 
@@ -97,8 +97,9 @@ polecenia z całego tygodnia. Stan lampy to niezmienna wartość, a światło je
 pokazują te same kolory. Pokój na stronie w Chromium i pokój na filmach różnią się w każdym pikselu o 0 z 255 poziomów
 (`tools/screenshot.py`).
 
-Plik [`docs/vectors.json`](docs/vectors.json) zawiera 50 tekstów z ich znaczeniem i 39 wartości światła dla programów w
-innych językach.
+Plik [`docs/vectors.json`](docs/vectors.json) jest dla programów w innych językach. Zawiera 50 tekstów z ich znaczeniem,
+50 wartości światła i trzy rozmowy po polsku i po angielsku z dokładną odpowiedzią na każdą wiadomość. To samo światło
+liczy jeszcze raz [`tests/light.mjs`](tests/light.mjs) w JavaScripcie, a test porównuje wszystkie wartości.
 
 ## Bezpieczeństwo: co mógł zrobić obcy
 
@@ -107,26 +108,33 @@ innych językach.
 Bota na Telegramie każdy może znaleźć po nazwie i do niego napisać. W pierwszej wersji lista dozwolonych czatów była
 domyślnie pusta, a pusta lista oznaczała, że wolno wszystkim. Film pokazuje oba programy w takim stanie, w jakim są
 zaraz po instalacji. Obcy po lewej włącza lampę, zmienia jej kolor na czerwony i pisze `/api`, a bot podaje mu adres
-lampy w domowej sieci.
+lampy w domowej sieci. Oba programy i obcy działali na jednym komputerze, dlatego adres na filmie to 127.0.0.1.
 
 Co robi obecna wersja:
 
 - **Na początku nie wolno nikomu.** Program pokazuje kod na własnym ekranie, a dostęp dostaje czat, który wyśle `/pair`
   z tym kodem. Kod ma 8 znaków z 31 możliwych, jest ważny dziesięć minut i przepada po pięciu błędnych próbach. Szansa,
   że ktoś go zgadnie, wynosi około 6 do 10^12.
+- **Obcy może zużyć kod**, ale nic na tym nie zyska. Po pięciu błędnych próbach program pisze na własnym ekranie, że kod
+  jest zablokowany, a `lampbot run --pair` pokazuje nowy.
 - **Obcy dostaje jedną krótką odpowiedź na godzinę**, a potem bot milczy. Odpowiedź nie mówi nic o lampie. Grupy są
   pomijane.
 - **Dozwolony czat może wysłać 8 poleceń naraz**, potem jedno na dwie sekundy.
 - **Token** pochodzi ze zmiennej `LAMPBOT_TOKEN` albo z pliku podanego w `LAMPBOT_TOKEN_FILE`. Program odrzuca plik,
   który mogą czytać inni użytkownicy. Tokenu nie da się podać w wierszu poleceń, bo byłby widoczny na liście procesów.
-  Token jest częścią każdego adresu Bot API, dlatego komunikaty o błędach nigdy nie zawierają adresu. Test szuka go w
-  dzienniku.
+  Token jest częścią każdego adresu Bot API, dlatego z błędu sieci zostaje tylko jego rodzaj, zanim cokolwiek trafi na
+  ekran. Tekst, który nie wygląda jak token, program odrzuca bez powtarzania go. Testy szukają tokenu w tym, co wypisuje
+  cały program, także wtedy, gdy token jest uszkodzony przez spację albo nowy wiersz.
 - **W dzienniku** są czas, numer czatu i rodzaj błędu. Treść wiadomości tam nie trafia.
 - **Stan** (dozwolone czaty i plan) leży w `~/.lampbot`. Na Linuksie i macOS ten folder może otworzyć tylko właściciel.
+- **Dostęp można odebrać.** `lampbot chats` pokazuje numery dozwolonych czatów, a `lampbot chats --remove 123` usuwa
+  jeden z listy. Działający program stosuje się do tego od razu i pomija zaplanowane polecenia tego czatu.
 
 Co pozostaje otwarte: kto ma token, może czytać wiadomości bota i na nie odpowiadać. Jeśli token wycieknie, trzeba go
-unieważnić u BotFathera. Czaty z botami nie są szyfrowane od końca do końca, więc Telegram może przeczytać polecenia.
-Lampy REST i WLED działają przez zwykłe HTTP, co wystarcza tylko we własnej sieci.
+unieważnić u BotFathera. Kto ma odblokowany telefon albo konto Telegram osoby z listy, może sterować lampą. Tekst, który
+taka osoba przekaże do czatu z botem, też jest poleceniem, bez względu na to, kto go napisał. Czaty z botami nie są
+szyfrowane od końca do końca, więc Telegram może przeczytać polecenia. Lampy REST i WLED działają przez zwykłe HTTP, co
+wystarcza tylko we własnej sieci.
 
 ## Co poszło źle i co zmieniłem
 
@@ -143,6 +151,10 @@ oryginalnych plikach.
 | Po każdym błędzie taka sama przerwa trzech sekund | Przerwa podwaja się aż do minuty i jest trochę losowa |
 | Nowa wersja: `return` wewnątrz `except*` to błąd składni, więc program się nie uruchamiał | Program sam rozdziela grupę błędów, a test uruchamia prawdziwy program |
 | Nowa wersja: po Ctrl+C demo czekało jeszcze na Enter, a koniec danych wejściowych dawał długi błąd | Terminal czyta osobny wątek, a test sprawdza oba sposoby zakończenia |
+| Nowa wersja: token ze spacją albo nowym wierszem w środku pojawiał się w długim błędzie razem z całym adresem | Program najpierw sprawdza postać tokenu, a z błędu sieci zostaje tylko jego rodzaj |
+| Nowa wersja: połowa odpowiedzi Telegrama kończyła program | Testy sprawdzają przez prawdziwe HTTP 22 rodzaje zepsutych odpowiedzi, po każdej działa następna dobra |
+| Nowa wersja: demo zapisywało polecenia w planie prawdziwego bota | Demo trzyma wszystko w pamięci |
+| Nowa wersja: ta sama wiadomość odebrana trzy razy była wykonana trzy razy | Program pamięta numery ostatnich 1000 wiadomości |
 | Filmy: 30 sekund jako lista klatek zajmowało 3,5 GB pamięci | Klatki trafiają do ffmpeg jedna po drugiej |
 | Filmy: przy powolnej zmianie światła stratny WebP zostawiał stare plamy koloru | WebP bez strat |
 
@@ -163,7 +175,7 @@ lampbot run --lamp desk=wled:http://wled-desk.local --lamp shelf=virtual
 
 `--lamp hall=rest:http://127.0.0.1:9000` steruje lampą z interfejsem pierwszej wersji, a klucz do niej jest w
 `LAMPBOT_REST_KEY`. Dockerfile i `compose.yaml` robią to samo w kontenerze, z tokenem w pliku `.env`:
-`docker compose up`.
+`docker compose up`. Czat usuwa się tam tak: `docker compose run --rm lampbot chats --state /state --remove 123`.
 
 ## Struktura
 
@@ -171,7 +183,7 @@ lampbot run --lamp desk=wled:http://wled-desk.local --lamp shelf=virtual
 |---|---|
 | `src/lampbot/` | pakiet, 12 małych modułów, bez bibliotek poza strefami czasowymi na Windows |
 | `src/lampbot/web/` | strona i pokój, dwa obrazy i jeden plik HTML |
-| `tests/` | 157 testów z zastępczym serwerem Telegrama |
+| `tests/` | 291 testów z zastępczym serwerem Telegrama |
 | `tools/` | pomiary, nagranie, filmy, rysunek pokoju |
 | `coursework/` | pierwsza wersja z czerwca 2026 |
 
@@ -184,7 +196,7 @@ Potrzebny jest ffmpeg z obsługą WebP.
 - Program nie był jeszcze sprawdzony z prawdziwym sprzętem ani z prawdziwym serwerem Telegrama. Numery efektów WLED
   pochodzą z jego pliku źródłowego `FX.h`, ale żadna taśma nie dostała ich jeszcze od tego programu.
 - Po sześciu nieudanych próbach odpowiedź przepada. Jeśli Telegram ją przyjmie, a połączenie zerwie się przed
-  potwierdzeniem, może przyjść dwa razy.
+  potwierdzeniem, może przyjść więcej niż raz.
 - Zaplanowane polecenia czekają na dysku. Po ponownym uruchomieniu te spóźnione o ponad godzinę są pomijane, a
   wiadomości starsze niż minuta nie są wykonywane.
 - Program pamięta stan lampy i nie pyta o niego lampy, więc nie wie o zmianie zrobionej włącznikiem na ścianie.
@@ -193,10 +205,14 @@ Potrzebny jest ffmpeg z obsługą WebP.
 ## O projekcie
 
 Pierwszą wersję napisałem w czerwcu 2026 jako dodatkowy sposób sterowania lampą w waveHome, projekcie inteligentnego
-domu kolegi z zespołu na Politechnice Lubelskiej. Lampa i serwer waveHome są jego i nie ma ich w tym repozytorium. Pliki
-z folderu `coursework/` trafiły do gita w grudniu 2026, a każdy commit ma datę swojego pliku. Reszta ma datę dnia, w
-którym powstała.
+domu kolegi z zespołu na Politechnice Lubelskiej. Lampa i serwer waveHome są jego i nie ma ich w tym repozytorium.
+Pierwszą wersję pokazuję tu tylko z jej własną lampą demonstracyjną.
 
-Licencja: [MIT](LICENSE). Czcionki na obrazkach: Liberation i VT323, SIL Open Font License.
+Pliki z folderu `coursework/` trafiły do gita w grudniu 2026, a każdy commit ma datę swojego pliku. Data
+`coursework/.env.example` nie jest znana, dlatego ten plik jest w commicie z grudnia. Reszta ma datę dnia, w którym
+powstała.
+
+Licencja: [MIT](LICENSE). Czcionki na obrazkach: Liberation i VT323, SIL Open Font License, jej tekst
+jest obok nich w `tools/style/fonts/`.
 
 Oleh Kropyva, `mail@kropyva.com`, [hapole0n.github.io](https://hapole0n.github.io)

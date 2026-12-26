@@ -39,16 +39,17 @@ buttons, so whoever opens it can look and nothing else.
 |---|---|
 | Orders of a stranger that the first version carried out | 200 of 200 |
 | Orders of a stranger that this version carried out | 0 of 200, with 1 answer in total |
-| Orders answered exactly once and in the right order while 226 of 668 requests failed | 300 of 300 |
+| Orders answered exactly once and in the right order while 221 of 657 requests failed | 300 of 300 |
 | Phrases built from the grammar and understood with the right meaning | 5,040 of 5,040 |
 | Random texts that ended in something else than an order or a refusal | 0 of 200,000 |
-| From the message on the server to the changed lamp, median and 95% | 1.1 ms and 9.6 ms, on one computer |
-| Tests | 157 |
+| From the message on the server to the changed lamp, median and 95% | 0.6 ms and 4.6 ms, on one computer |
+| Tests | 291 |
 
 ![Share of orders against the time from the message to the light](docs/assets/delay.png)
 
-The delay is that of my program alone, on two cores that were drawing films at the same time. With Telegram the way through the internet comes on top, and I have not measured
-it. `python tools/measure.py` repeats everything and writes [`results.json`](results.json).
+The delay is that of my program alone, on two cores that were busy with other jobs at the same time. With Telegram the
+way through the internet comes on top, and I have not measured it. `python tools/measure.py` repeats everything and
+writes [`results.json`](results.json).
 
 ## What you can write
 
@@ -95,8 +96,9 @@ moment. The state of a lamp is a value that never changes, and its light is a fu
 the films and the tests all show the same colours. In Chromium the room of the page and the one in the films differ by
 0 of 255 levels in every pixel (`tools/screenshot.py`).
 
-[`docs/vectors.json`](docs/vectors.json) holds 50 texts with their meaning and 39 values of light for programs in other
-languages.
+[`docs/vectors.json`](docs/vectors.json) is for programs in other languages. It holds 50 texts with their meaning, 50
+values of light, and three conversations in English and Polish with the exact answer to every message. The light is
+written a second time in JavaScript in [`tests/light.mjs`](tests/light.mjs), and a test compares all values.
 
 ## Security: what a stranger could do
 
@@ -105,25 +107,32 @@ languages.
 Anybody can find a bot by its name in Telegram and write to it. In my first version the list of allowed chats was empty
 by default, and empty meant everybody. The film shows both programs, each as it is after the installation. The stranger
 on the left turns the lamp on, makes it red and asks for `/api`, and the bot tells him the address of the lamp in the
-home network.
+home network. Both programs and the stranger ran on one computer, so the address in the film is 127.0.0.1.
 
 What this version does:
 
 - **Nobody is allowed at the start.** The program shows a code on its own screen, and a chat that sends `/pair` with
   this code gets access. The code has 8 characters out of 31, lives ten minutes and dies after five wrong tries. The
   chance to guess it is about 6 in 10^12.
+- **A stranger can use up the code**, but gets nothing for it. After five wrong tries the program writes on its own
+  screen that the code is locked, and `lampbot run --pair` shows a new one.
 - **A stranger gets one short answer an hour**, then silence. The answer says nothing about the lamp. Groups are ignored.
 - **An allowed chat may send 8 orders at once**, then one every two seconds.
 - **The token** comes from `LAMPBOT_TOKEN` or from a file named in `LAMPBOT_TOKEN_FILE`. A file that other users can
   read is refused, and there is no option for the command line, because other users see it in the list of processes. The
-  token is a part of every address of the Bot API, so error messages never contain an address. A test looks for it in
-  the log.
+  token is a part of every address of the Bot API, so an error of the network is reduced to its kind before anybody can
+  print it. Something that does not look like a token is refused without repeating it. Tests look for the token in the
+  output of the whole program, also when it is damaged by a blank or a line break.
 - **The log** has the time, the number of the chat and the kind of failure. Texts of messages are not written there.
 - **The state** (allowed chats and plan) lies in `~/.lampbot`, on Linux and macOS a folder that only its owner can open.
+- **Access can be taken away.** `lampbot chats` shows the numbers of the allowed chats and `lampbot chats --remove 123`
+  takes one off the list. A running program obeys at once, and the planned orders of this chat are left out.
 
 What stays open: whoever holds the token can read and answer the messages of the bot. If it leaks, revoke it at
-BotFather. Chats with bots are not end-to-end encrypted, so Telegram can read the orders. The REST and WLED lamps are
-driven over plain HTTP, which is fine only inside your own network.
+BotFather. Whoever has the unlocked phone or the Telegram account of an allowed person can switch the lamp. A text that
+an allowed person forwards into the chat counts as an order too, whoever wrote it. Chats with bots are not end-to-end
+encrypted, so Telegram can read the orders. The REST and WLED lamps are driven over plain HTTP, which is fine only
+inside your own network.
 
 ## What went wrong and what I changed
 
@@ -140,6 +149,10 @@ original files.
 | After every failure the same pause of three seconds | The pause doubles up to one minute, with some chance in it |
 | New version: `return` inside `except*` is a syntax error, so the program did not start | The group of errors is split by hand, and a test starts the real program |
 | New version: after Ctrl+C the demo waited for one more Enter, and the end of the input gave a long error | A thread of its own reads the terminal, a test checks both ways to end |
+| New version: a token with a blank or a line break in it appeared in a long error, with the whole address | The form of the token is checked first, and errors of the network keep only their kind |
+| New version: half of an answer from Telegram ended the program | 22 kinds of broken answers are tested over real HTTP, after each the next good one works |
+| New version: the demo wrote its orders into the plan of the real bot | The demo keeps everything in the memory |
+| New version: an update that came three times was carried out three times | The numbers of the last 1,000 updates are remembered |
 | Films: 30 seconds as a list of frames took 3.5 GB of memory | The frames go to ffmpeg one by one |
 | Films: lossy WebP left old blocks of colour behind when the light changed slowly | WebP without loss |
 
@@ -159,7 +172,7 @@ lampbot run --lamp desk=wled:http://wled-desk.local --lamp shelf=virtual
 
 `--lamp hall=rest:http://127.0.0.1:9000` drives a lamp with the interface of my first version, its key is read from
 `LAMPBOT_REST_KEY`. The Dockerfile and `compose.yaml` do the same in a container, with the token in a file `.env`:
-`docker compose up`.
+`docker compose up`. To remove a chat there: `docker compose run --rm lampbot chats --state /state --remove 123`.
 
 ## Structure
 
@@ -167,7 +180,7 @@ lampbot run --lamp desk=wled:http://wled-desk.local --lamp shelf=virtual
 |---|---|
 | `src/lampbot/` | the package, 12 small modules, no libraries apart from the time zones on Windows |
 | `src/lampbot/web/` | the page and the room, two pictures and one HTML file |
-| `tests/` | 157 tests, with the stand-in for Telegram |
+| `tests/` | 291 tests, with the stand-in for Telegram |
 | `tools/` | measurements, recording, films, the drawing of the room |
 | `coursework/` | the first version from June 2026 |
 
@@ -180,7 +193,7 @@ which needs ffmpeg with WebP.
 - Not tried yet with real hardware or the real Telegram server. The numbers of the WLED effects come from its source
   file `FX.h`, but no strip has received them from this program.
 - An answer is lost after six failed tries. If Telegram takes an answer and the connection breaks before it confirms it,
-  the answer can arrive twice.
+  the answer can arrive more than once.
 - Planned orders wait on disk. After a restart those that are more than an hour late are left out, and messages older
   than a minute are not carried out.
 - The program remembers the state of a lamp and does not ask the lamp, so a change with a wall switch stays unknown.
@@ -190,9 +203,13 @@ which needs ffmpeg with WebP.
 
 I wrote the first version in June 2026 as an extra way to control the lamp of waveHome, a smart home project of a
 teammate at Lublin University of Technology. The lamp and the server of waveHome are his and are not in this repository.
-The files in `coursework/` were put into git in December 2026, each commit carries the date of its file. Everything else
-carries the day on which it was written.
+Here the first version is shown only with its own demo lamp.
 
-Licence: [MIT](LICENSE). Fonts in the pictures: Liberation and VT323, SIL Open Font License.
+The files in `coursework/` were put into git in December 2026, each commit carries the date of its file. The date of
+`coursework/.env.example` is not known, so it came in with a commit of December. Everything else carries the day on
+which it was written.
+
+Licence: [MIT](LICENSE). Fonts in the pictures: Liberation and VT323, SIL Open Font License, its
+text is next to them in `tools/style/fonts/`.
 
 Oleh Kropyva, `mail@kropyva.com`, [hapole0n.github.io](https://hapole0n.github.io)
