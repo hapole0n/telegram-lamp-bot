@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .grammar import NotUnderstood
+from .lamp import nearest
 
 TEXT = {
     "en": {
@@ -132,7 +133,7 @@ def explain(error: NotUnderstood, language: str) -> str:
 
 def span(seconds: float, language: str) -> str:
     """7200 to '2 h', 90 to '1 min 30 s'. The same letters work in both languages."""
-    rest, out = round(seconds), []
+    rest, out = nearest(seconds), []
     for size, unit in ((3600, "h"), (60, "min"), (1, "s")):
         if rest >= size:
             out.append(f"{rest // size} {unit}")

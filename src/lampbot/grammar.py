@@ -16,7 +16,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from .lamp import RGB, WARM, kelvin
+from .lamp import RGB, WARM, kelvin, nearest
 
 UNITS = {
     **dict.fromkeys("s sec secs second seconds sek sekunda sekunde sekundy sekund".split(), 1),
@@ -255,6 +255,6 @@ def _number(r: _Reader, act) -> None:
     elif r.peek(1) in UNITS:
         raise NotUnderstood("clause", f"{r.peek()} {r.peek(1)}")
     else:
-        act("brightness", round(r.number("percent", 0, 100)))
+        act("brightness", nearest(r.number("percent", 0, 100)))
         if r.peek() == "%":
             r.take()

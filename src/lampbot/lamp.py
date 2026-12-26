@@ -11,13 +11,18 @@ WARM: RGB = (255, 179, 71)
 MODES = ("party", "fire", "rainbow", "breathe", "sunset", "sunrise")
 
 
+def nearest(x: float) -> int:
+    """Whole number, halves go up as in Math.round of JavaScript. round() of Python takes the even neighbour."""
+    return math.floor(x + 0.5)
+
+
 def kelvin(temperature: float) -> RGB:
     """Colour of a hot body, approximation of T. Helland, good between 1000 and 12000 K."""
     t = min(max(temperature, 1000), 12000) / 100
     red = 255 if t <= 66 else 329.7 * (t - 60) ** -0.1332
     green = 99.47 * math.log(t) - 161.1 if t <= 66 else 288.1 * (t - 60) ** -0.0755
     blue = 255 if t >= 66 else 0 if t <= 19 else 138.5 * math.log(t - 10) - 305.0
-    return tuple(round(min(max(c, 0), 255)) for c in (red, green, blue))
+    return tuple(nearest(min(max(c, 0), 255)) for c in (red, green, blue))
 
 
 def _noise(t: float, seed: int = 0) -> float:
@@ -97,4 +102,4 @@ class Lamp:
             x = 1 - x if lamp.mode == "sunset" else x
             r, g, b = (c / 255 for c in kelvin(1000 + 4000 * x))
             level *= x**1.5
-        return tuple(round(255 * c * level) for c in (r, g, b))
+        return tuple(nearest(255 * c * level) for c in (r, g, b))

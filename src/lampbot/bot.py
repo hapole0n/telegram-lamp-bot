@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -10,7 +11,7 @@ from datetime import datetime
 from .access import Access, Bucket
 from .backends import Backend, LampError
 from .grammar import NotUnderstood, Request, parse
-from .lamp import RGB, Fade, Lamp
+from .lamp import RGB, Fade, Lamp, nearest
 from .plan import Job, Plan
 from .words import EFFECT, KEYBOARD, explain, say, span
 
@@ -59,7 +60,7 @@ class Bot:
         wait = self.bucket.take(chat, now)
         language = self.language.get(chat, "en")
         if wait > 0:
-            return Reply(chat, say(language, "too_fast", n=round(wait + 0.5))) if wait > 1.9 else None
+            return Reply(chat, say(language, "too_fast", n=math.ceil(wait))) if wait > 1.9 else None
         try:
             request = parse(text, self.names)
         except NotUnderstood as error:
@@ -109,7 +110,17 @@ class Bot:
             settled = lamp.settle(now)
             if settled != lamp and now >= self.quiet_until.get(name, 0) and not self._show(name, settled, now):
                 self.quiet_until[name] = now + AGAIN
-        return [Reply(j.chat, self._later(j, now)) for j in self.plan.due(now)]
+        replies = []
+        for job in self.plan.due(now):
+            if not self.access.allowed(job.chat):  # the access was taken away after the order had been planned
+                log.warning("planned orders of chat %d were left out, it is not on the list any more", job.chat)
+                self.plan.cancel(job.chat, "all")
+                continue
+            try:
+                replies.append(Reply(job.chat, self._later(job, now)))
+            except Exception as error:  # the others are due as well
+                log.error("planned order %d failed: %s", job.id, type(error).__name__)
+        return replies
 
     def _later(self, job: Job, now: float) -> str:
         """Run one planned order. The lamp may have been taken out of the command line since it was planned."""
@@ -166,7 +177,7 @@ class Bot:
         lamp = lamp.settle(now)
         if not lamp.on:
             return say(language, "is_off")
-        text = say(language, "is_on", level=round(lamp.level(now) * 100), hex=code(lamp.rgb))
+        text = say(language, "is_on", level=nearest(lamp.level(now) * 100), hex=code(lamp.rgb))
         return text + (", " + EFFECT[language][lamp.mode] if lamp.mode else "")
 
     def _words(self, name: str, lamp: Lamp, r: Request) -> str:
