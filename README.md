@@ -104,7 +104,7 @@ written a second time in JavaScript in [`tests/light.mjs`](tests/light.mjs), and
 
 ![The same four orders of a stranger: the first version obeys, this one does not](docs/assets/stranger.webp)
 
-Anybody can find a bot by its name in Telegram and write to it. In my first version the list of allowed chats was empty
+Anybody can find a bot by its name in Telegram and write to it. In the first version the list of allowed chats was empty
 by default, and empty meant everybody. The film shows both programs, each as it is after the installation. The stranger
 on the left turns the lamp on, makes it red and asks for `/api`, and the bot tells him the address of the lamp in the
 home network. Both programs and the stranger ran on one computer, so the address in the film is 127.0.0.1.
@@ -137,7 +137,7 @@ inside your own network.
 
 ## What went wrong and what I changed
 
-The first six rows are mistakes of my version from June. `tests/test_first_version.py` shows four of them on the
+The first six rows are mistakes of the version from June. `tests/test_first_version.py` shows four of them on the
 original files.
 
 | What was wrong | What I changed |
@@ -173,7 +173,7 @@ lampbot run --lamp desk=wled:http://wled-desk.local --lamp shelf=virtual
 
 3. Send the line with `/pair` from the terminal to your bot. `lampbot run --pair` shows a code for one more chat.
 
-`--lamp hall=rest:http://127.0.0.1:9000` drives a lamp with the interface of my first version, its key is read from
+`--lamp hall=rest:http://127.0.0.1:9000` drives a lamp with the interface of the first version, its key is read from
 `LAMPBOT_REST_KEY`. The Dockerfile and `compose.yaml` do the same in a container, with the token in a file `.env`:
 `docker compose up`. To remove a chat there: `docker compose run --rm lampbot chats --state /state --remove 123`.
 

@@ -139,7 +139,7 @@ wystarcza tylko we własnej sieci.
 
 ## Co poszło źle i co zmieniłem
 
-Pierwsze sześć wierszy to błędy mojej wersji z czerwca. Cztery z nich `tests/test_first_version.py` pokazuje na
+Pierwsze sześć wierszy to błędy wersji z czerwca. Cztery z nich `tests/test_first_version.py` pokazuje na
 oryginalnych plikach.
 
 | Co było źle | Co zmieniłem |
