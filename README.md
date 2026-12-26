@@ -43,7 +43,7 @@ buttons, so whoever opens it can look and nothing else.
 | Phrases built from the grammar and understood with the right meaning | 5,040 of 5,040 |
 | Random texts that ended in something else than an order or a refusal | 0 of 200,000 |
 | From the message on the server to the changed lamp, median and 95% | 1.1 ms and 9.6 ms, on one computer |
-| Tests | 155 |
+| Tests | 157 |
 
 ![Share of orders against the time from the message to the light](docs/assets/delay.png)
 
@@ -139,6 +139,7 @@ original files.
 | When sending an answer failed, the answer was lost | A queue with up to six tries, and the pause that Telegram asks for is kept |
 | After every failure the same pause of three seconds | The pause doubles up to one minute, with some chance in it |
 | New version: `return` inside `except*` is a syntax error, so the program did not start | The group of errors is split by hand, and a test starts the real program |
+| New version: after Ctrl+C the demo waited for one more Enter, and the end of the input gave a long error | A thread of its own reads the terminal, a test checks both ways to end |
 | Films: 30 seconds as a list of frames took 3.5 GB of memory | The frames go to ffmpeg one by one |
 | Films: lossy WebP left old blocks of colour behind when the light changed slowly | WebP without loss |
 
@@ -166,7 +167,7 @@ lampbot run --lamp desk=wled:http://wled-desk.local --lamp shelf=virtual
 |---|---|
 | `src/lampbot/` | the package, 12 small modules, no libraries apart from the time zones on Windows |
 | `src/lampbot/web/` | the page and the room, two pictures and one HTML file |
-| `tests/` | 155 tests, with the stand-in for Telegram |
+| `tests/` | 157 tests, with the stand-in for Telegram |
 | `tools/` | measurements, recording, films, the drawing of the room |
 | `coursework/` | the first version from June 2026 |
 

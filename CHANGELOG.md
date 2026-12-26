@@ -9,7 +9,7 @@
 - Long polling with growing pauses, a queue of answers, the pauses that Telegram asks for.
 - Plan of orders on disk that survives a restart.
 - Lamps: WLED, the REST interface of the first version, a virtual lamp on a page in the browser.
-- Stand-in for Telegram for the tests, 155 tests, test vectors in `docs/vectors.json`.
+- Stand-in for Telegram for the tests, 157 tests, test vectors in `docs/vectors.json`.
 - Container, CI, measurements and films made by scripts.
 - Not tried yet with a real lamp or the real Telegram server.
 

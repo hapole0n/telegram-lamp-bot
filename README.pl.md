@@ -44,7 +44,7 @@ kto ją otworzy, może tylko patrzeć.
 | Zdania ułożone z gramatyki i odczytane zgodnie ze znaczeniem | 5040 z 5040 |
 | Losowe teksty, które skończyły się czymś innym niż polecenie albo odmowa | 0 z 200 000 |
 | Od wiadomości na serwerze do zmiany lampy, mediana i 95% | 1,1 ms i 9,6 ms, na jednym komputerze |
-| Testy | 155 |
+| Testy | 157 |
 
 ![Odsetek poleceń w zależności od czasu od wiadomości do światła](docs/assets/delay.png)
 
@@ -142,6 +142,7 @@ oryginalnych plikach.
 | Gdy wysłanie odpowiedzi się nie udało, odpowiedź przepadała | Kolejka i do sześciu prób, z przerwą, o którą prosi Telegram |
 | Po każdym błędzie taka sama przerwa trzech sekund | Przerwa podwaja się aż do minuty i jest trochę losowa |
 | Nowa wersja: `return` wewnątrz `except*` to błąd składni, więc program się nie uruchamiał | Program sam rozdziela grupę błędów, a test uruchamia prawdziwy program |
+| Nowa wersja: po Ctrl+C demo czekało jeszcze na Enter, a koniec danych wejściowych dawał długi błąd | Terminal czyta osobny wątek, a test sprawdza oba sposoby zakończenia |
 | Filmy: 30 sekund jako lista klatek zajmowało 3,5 GB pamięci | Klatki trafiają do ffmpeg jedna po drugiej |
 | Filmy: przy powolnej zmianie światła stratny WebP zostawiał stare plamy koloru | WebP bez strat |
 
@@ -170,7 +171,7 @@ lampbot run --lamp desk=wled:http://wled-desk.local --lamp shelf=virtual
 |---|---|
 | `src/lampbot/` | pakiet, 12 małych modułów, bez bibliotek poza strefami czasowymi na Windows |
 | `src/lampbot/web/` | strona i pokój, dwa obrazy i jeden plik HTML |
-| `tests/` | 155 testów z zastępczym serwerem Telegrama |
+| `tests/` | 157 testów z zastępczym serwerem Telegrama |
 | `tools/` | pomiary, nagranie, filmy, rysunek pokoju |
 | `coursework/` | pierwsza wersja z czerwca 2026 |
 
