@@ -33,6 +33,8 @@
   {"text": "anuluj wszystko", "means": {"action": "cancel", "value": "all", "language": "pl"}},
   {"text": "status", "means": {"action": "status", "language": "en"}},
   {"text": "lista", "means": {"action": "list", "language": "pl"}},
+  {"text": "off in an hour", "means": {"action": "off", "delay": 3600.0, "language": "en"}},
+  {"text": "ogień na godzinę", "means": {"action": "effect", "value": "fire", "duration": 3600.0, "language": "pl"}},
   {"text": "desk blue at 7:00 every day", "means": {"action": "colour", "value": [0, 110, 255], "lamp": "desk", "clock": [7, 0], "daily": true, "language": "en"}},
   {"text": "tęcza za 3 s", "means": {"action": "effect", "value": "rainbow", "delay": 3.0, "language": "pl"}},
   {"text": "help", "means": {"action": "help", "language": "en"}},

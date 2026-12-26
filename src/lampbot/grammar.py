@@ -4,7 +4,7 @@
     action   = "on" | "off" | percent | step | colour | temperature | effect
              | "status" | "list" | "cancel" number | "help" | "whoami"
     clause   = "in" time | "at" clock | "every day" | "for" time | "over" time
-    time     = number unit { number unit } | "half an hour"
+    time     = number unit { number unit } | "half an hour" | "an hour"
 
 Words nobody defined are an error with a suggestion, they are never skipped in silence.
 """
@@ -119,6 +119,7 @@ class _Reader:
         if text.startswith("/"):
             text = re.sub(r"^/(\w+)@\w+", r"/\1", text)[1:]
         text = text.replace("half an hour", "30 min").replace("pol godziny", "30 min").replace("every day", "daily")
+        text = re.sub(r"\b(in|for|over|within|za|na|przez) (?:an? )?(hour|minute|godzine)\b", r"\1 1 \2", text)
         self.words: list[str] = TOKEN.findall(text)
         self.lamps = {plain(x): x for x in lamps}
         self.at = 0

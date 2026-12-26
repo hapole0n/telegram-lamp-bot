@@ -18,7 +18,7 @@ on|/wlacz|Włącz|turn on the lamp please|off|zgaś|kitchen 40%|set the brightne
 40% warm|#ffb347|#fa0|kolor 255 136 0|2700K|party for 10 minutes|impreza na 10 minut|on for 20 min
 sunset in 30 minutes|zachód słońca za pół godziny|off at 23:15|zgaś o 23:15 codziennie|10% over 5 minutes
 10% przez 5 minut|świeca przez 2 godziny|off over 1 h 30 min|darker 25|jaśniej|cancel 3|anuluj wszystko|status|lista
-desk blue at 7:00 every day|tęcza za 3 s|help|whoami
+off in an hour|ogień na godzinę|desk blue at 7:00 every day|tęcza za 3 s|help|whoami
 |300|party 10 minutes|on off|#12|at 25:10 on|every day on|party over 5 minutes|the lamp|rm -rf /|on in 9999 hours|partyy
 """
 
