@@ -219,8 +219,7 @@ def charts() -> None:
     from wykres import plt
 
     # light of every effect over time
-    fig, rows = plt.subplots(7, 1, figsize=(8.2, 3.9), height_ratios=[1, 1, 1, 1, 0.9, 1, 1])
-    fig.set_layout_engine("none")
+    fig, rows = plt.subplots(7, 1, figsize=(8.2, 3.9), height_ratios=[1, 1, 1, 1, 0.9, 1, 1], layout="none")
     fig.subplots_adjust(left=0.1, right=0.97, top=0.98, bottom=0.12, hspace=0.18)
     rows[4].axis("off")  # room for the scale in seconds
     axes = [*rows[:4], *rows[5:]]
@@ -242,17 +241,17 @@ def charts() -> None:
     # delays
     result = json.loads((ROOT / "results.json").read_text(encoding="utf-8"))["delay"]
     times = np.sort(result["all_light_ms"])
-    fig, ax = plt.subplots(figsize=(8.2, 3.0))
+    fig, ax = plt.subplots(figsize=(8.2, 3.0), layout="tight")
     ax.step(times, 100 * np.arange(1, len(times) + 1) / len(times), where="post", color="#000080", lw=1.8)
     ax.axvline(np.median(times), color="#d02020", lw=1.2)
     ax.text(np.median(times) * 1.08, 6, f"half of them within {result['light_median_ms']} ms", color="#d02020")
     ax.set_xscale("log")
-    ax.set_xticks([0.3, 1, 3, 10], ["0.3", "1", "3", "10"])
+    ax.set_xticks([0.3, 1, 3, 10, 30, 100], ["0.3", "1", "3", "10", "30", "100"])
+    ax.set_xlim(0.2, 1.3 * times[-1])
     ax.minorticks_off()
     ax.set_ylim(0, 102)
     ax.set_xlabel("milliseconds from the message on the server to the changed lamp")
     ax.set_ylabel("orders, %")
-    fig.tight_layout()
     note = [f"{result['orders']} orders", "stand-in for Telegram on the same computer"]
     print("delay", wykres.okno(fig, OUT / "delay.png", "from the message to the light", "chart", note))
 
