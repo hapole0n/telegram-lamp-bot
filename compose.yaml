@@ -1,0 +1,18 @@
+# LAMPBOT_TOKEN=... in a file .env next to this one (git ignores it), then: docker compose up
+# The code for pairing is in the output: docker compose logs
+services:
+  lampbot:
+    build: .
+    command: ["run", "--state", "/state", "--host", "0.0.0.0", "--lamp", "lamp=virtual"]
+    environment:
+      LAMPBOT_TOKEN: ${LAMPBOT_TOKEN:?put LAMPBOT_TOKEN=... into the file .env}
+    ports:
+      - "127.0.0.1:8095:8095" # the page with the lamp, only on this computer
+    volumes:
+      - state:/state
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+volumes:
+  state:

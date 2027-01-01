@@ -1,0 +1,8 @@
+.git
+.venv
+docs
+coursework
+tests
+tools
+.env
+*.txt
