@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0, 26 December 2026
+## 1.0.0, 1 January 2027
 
 - Package `lampbot` with a command line: `demo`, `run`, `chats`, `check`, `say`.
 - Grammar for orders in English and Polish: switch, brightness, colour, temperature, effects, length, delay, clock,
