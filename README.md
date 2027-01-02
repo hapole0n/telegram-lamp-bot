@@ -47,7 +47,7 @@ buttons, so whoever opens it can look and nothing else.
 
 ![Share of orders against the time from the message to the light](docs/assets/delay.png)
 
-The delay is that of my program alone, on two cores that were busy with other jobs at the same time. With Telegram the
+The delay is that of the program alone, on two cores that were busy with other jobs at the same time. With Telegram the
 way through the internet comes on top, and I have not measured it. `python tools/measure.py` repeats everything and
 writes [`results.json`](results.json).
 
